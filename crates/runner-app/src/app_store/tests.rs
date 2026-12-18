@@ -601,7 +601,7 @@ fn font_family_names_invalidate_terminal_and_shell_settings() {
 }
 
 #[test]
-fn interface_font_settings_invalidate_shell_but_not_terminal() {
+fn interface_font_settings_invalidate_shell_and_terminal_when_smoothing_changes() {
     let base = AppSettings::default();
     let terminal = TerminalSettingsSnapshot::from(&base);
     let shell = ShellSettingsSnapshot::from(&base);
@@ -617,7 +617,11 @@ fn interface_font_settings_invalidate_shell_but_not_terminal() {
         let mut settings = base.clone();
         change(&mut settings);
         assert_ne!(shell, ShellSettingsSnapshot::from(&settings));
-        assert_eq!(terminal, TerminalSettingsSnapshot::from(&settings));
+        if settings.ui_font_smoothing == base.ui_font_smoothing {
+            assert_eq!(terminal, TerminalSettingsSnapshot::from(&settings));
+        } else {
+            assert_ne!(terminal, TerminalSettingsSnapshot::from(&settings));
+        }
     }
 }
 

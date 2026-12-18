@@ -176,7 +176,10 @@ pub(super) struct Look {
 impl Look {
     pub(super) fn current(window: &Window, cx: &App) -> Self {
         let (mono, size) = match crate::surfaces::files::settings(cx) {
-            Some(settings) => (settings.files_font(cx), settings.files_font_size() as f32),
+            Some(settings) => (
+                settings.files_font_with_smoothing(settings.ui_font_smoothing, cx),
+                settings.files_font_size() as f32,
+            ),
             None => (gpui::font(theme::UI_MONOSPACE_FONT), 13.),
         };
         Self {

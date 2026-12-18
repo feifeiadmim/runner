@@ -10,6 +10,23 @@ use crate::app_settings::AppSettings;
 use crate::ui::SelectOption;
 
 #[cfg(target_os = "macos")]
+pub(crate) fn with_font_smoothing(mut font: Font, enabled: bool) -> Font {
+    let mut features = font.features.tag_value_list().to_vec();
+    if let Some((_, value)) = features.iter_mut().find(|(tag, _)| tag == "zzzz") {
+        *value = enabled.into();
+    } else {
+        features.push(("zzzz".to_owned(), enabled.into()));
+    }
+    font.features = FontFeatures(std::sync::Arc::new(features));
+    font
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn with_font_smoothing(font: Font, _enabled: bool) -> Font {
+    font
+}
+
+#[cfg(target_os = "macos")]
 pub(crate) const DEFAULT_CHINESE_FAMILY: &str = "PingFang SC";
 #[cfg(windows)]
 pub(crate) const DEFAULT_CHINESE_FAMILY: &str = "Microsoft YaHei";
@@ -532,10 +549,7 @@ pub(crate) fn app_font(settings: &AppSettings, catalog: Option<&UiFontCatalog>) 
     }
     // Include the smoothing state in the font key so a toggle does not reuse
     // glyphs rasterized under the previous `shouldSmoothFonts` setting.
-    primary.features = FontFeatures(std::sync::Arc::new(vec![(
-        "zzzz".to_owned(),
-        settings.ui_font_smoothing.into(),
-    )]));
+    primary = with_font_smoothing(primary, settings.ui_font_smoothing);
 
     let mut fallbacks = Vec::new();
     if let Some(face) = chinese_face {
@@ -612,6 +626,74 @@ mod tests {
                     chinese: false,
                 },
             ],
+        }
+    }
+
+    #[test]
+    fn font_smoothing_changes_terminal_and_editor_glyphs_and_can_be_restored() {
+        use gpui::{FontRun, PlatformTextSystem, RenderGlyphParams};
+        use gpui_platform_apple::AppleTextSystem;
+
+        let fonts = AppleTextSystem::new();
+        fonts
+            .add_fonts(
+                crate::assets::JETBRAINS_MONO_FONTS
+                    .into_iter()
+                    .map(std::borrow::Cow::Borrowed)
+                    .collect(),
+            )
+            .unwrap();
+        let cx = gpui::TestAppContext::single();
+        let render = |enabled| {
+            let settings = AppSettings {
+                ui_font_smoothing: enabled,
+                ui_font_english_family: Some("Helvetica".into()),
+                terminal_cjk_font_family: Some("Songti SC".into()),
+                ..AppSettings::default()
+            };
+            let (terminal, editor) = cx.update(|cx| {
+                (
+                    crate::surfaces::app_shell::terminal_style_for(&settings, cx),
+                    settings.files_font_with_smoothing(settings.ui_font_smoothing, cx),
+                )
+            });
+            let ui = app_font(&settings, None);
+            [
+                ("interface", &ui, "A"),
+                ("terminal", &terminal.font, "A"),
+                ("terminal CJK", terminal.cjk_font.as_ref().unwrap(), "中"),
+                ("editor", &editor, "A"),
+                ("editor CJK", &editor, "中"),
+            ]
+            .map(|(name, font, text)| {
+                let source = FontRun {
+                    len: text.len(),
+                    font_id: fonts.font_id(font).unwrap(),
+                };
+                let line = fonts.layout_line(text, px(16.), &[source]);
+                let run = &line.runs[0];
+                let params = RenderGlyphParams {
+                    font_id: run.font_id,
+                    glyph_id: run.glyphs[0].id,
+                    font_size: px(16.),
+                    subpixel_variant: gpui::point(0, 0),
+                    scale_factor: 2.,
+                    is_emoji: false,
+                    subpixel_rendering: false,
+                    dilation: 4,
+                };
+                let bounds = fonts.glyph_raster_bounds(&params).unwrap();
+                let (_, pixels) = fonts.rasterize_glyph(&params, bounds).unwrap();
+                (name, line.width, pixels)
+            })
+        };
+        let on = render(true);
+        let off = render(false);
+        let restored = render(true);
+        for (i, (name, width, pixels)) in on.iter().enumerate() {
+            assert_eq!(*width, off[i].1, "{name} changed advance");
+            assert!(pixels != &off[i].2, "{name} ignored the smoothing switch");
+            assert!(pixels == &restored[i].2, "{name} did not restore smoothing");
         }
     }
 

@@ -64,6 +64,7 @@ pub(crate) struct Look {
     pub(crate) icons: crate::file_icons::IconSet,
     font: String,
     size: u16,
+    smoothing: bool,
 }
 
 impl Look {
@@ -78,6 +79,7 @@ impl Look {
                 .family()
                 .to_owned(),
             size: settings.files_font_size(),
+            smoothing: settings.ui_font_smoothing,
         })
     }
 }

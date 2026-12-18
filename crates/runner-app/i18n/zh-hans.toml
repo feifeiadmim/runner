@@ -1974,7 +1974,7 @@
 "appearance.interface_font_size" = "界面字号"
 "appearance.interface_font_size_description" = "9–24 pt，以 0.5 pt 为步进；界面文字、间距和控件立即跟随。"
 "appearance.font_smoothing" = "字体平滑"
-"appearance.font_smoothing_description" = "仅平滑界面文字，不改变图标、图片或分隔线。"
+"appearance.font_smoothing_description" = "平滑界面、终端和文件编辑器中的文字，不改变图标、图片或分隔线。"
 "appearance.font_unavailable" = "原字体不可用，已回退。"
 "appearance.regular" = "常规"
 "appearance.reset_interface_fonts" = "恢复默认"

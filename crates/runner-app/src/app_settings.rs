@@ -110,26 +110,37 @@ impl TerminalFontFamily {
         &self.0
     }
 
+    #[cfg(test)]
     pub fn font(&self, cx: &gpui::App) -> Font {
+        self.font_with_smoothing(true, cx)
+    }
+
+    pub fn font_with_smoothing(&self, smoothing: bool, cx: &gpui::App) -> Font {
         let available = crate::terminal::fonts::FontFamilyCache::loaded(cx)
             .is_some_and(|families| families.all.contains(&self.0));
-        self.resolved_font(available)
+        crate::ui_fonts::with_font_smoothing(self.resolved_font(available), smoothing)
     }
 
     /// The terminal's code font chain with `fallback`, a separately chosen
     /// Chinese font, ahead of the platform's fallbacks. The terminal uses this
     /// chain only for cells holding Chinese glyphs; every other cell keeps
-    /// [`Self::font`]. Shaping still serves each glyph the code font contains
+    /// [`Self::font_with_smoothing`]. Shaping still serves each glyph the code font contains
     /// from the code font itself, so the fallback only draws characters it
     /// lacks. A fallback that is not installed is left out instead of naming a
     /// family the platform cannot resolve.
-    pub fn terminal_cjk_font(&self, fallback: Option<&str>, cx: &gpui::App) -> Option<Font> {
+    pub fn terminal_cjk_font_with_smoothing(
+        &self,
+        fallback: Option<&str>,
+        smoothing: bool,
+        cx: &gpui::App,
+    ) -> Option<Font> {
         let families = crate::terminal::fonts::FontFamilyCache::loaded(cx);
         let available = families.is_some_and(|families| families.all.contains(&self.0));
         let fallback = fallback.filter(|family| {
             families.is_none_or(|families| families.all.iter().any(|name| name == family))
         });
         self.resolved_terminal_cjk_font(fallback, available)
+            .map(|font| crate::ui_fonts::with_font_smoothing(font, smoothing))
     }
 
     fn resolved_terminal_cjk_font(&self, fallback: Option<&str>, available: bool) -> Option<Font> {
@@ -1211,11 +1222,11 @@ impl AppSettings {
 
     /// The file viewer's code font: its own pick, or the terminal's; a font
     /// that is not installed draws as the bundled one, the pick kept.
-    pub fn files_font(&self, cx: &gpui::App) -> Font {
+    pub fn files_font_with_smoothing(&self, smoothing: bool, cx: &gpui::App) -> Font {
         self.files_font_family
             .as_ref()
             .unwrap_or(&self.terminal_font_family)
-            .font(cx)
+            .font_with_smoothing(smoothing, cx)
     }
 
     pub fn files_font_size(&self) -> u16 {

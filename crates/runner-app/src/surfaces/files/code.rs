@@ -485,7 +485,7 @@ impl CodeView {
     pub(crate) fn font(cx: &App) -> (Font, Pixels) {
         match super::settings(cx) {
             Some(settings) => (
-                settings.files_font(cx),
+                settings.files_font_with_smoothing(settings.ui_font_smoothing, cx),
                 px(settings.files_font_size() as f32),
             ),
             None => (gpui::font(theme::UI_MONOSPACE_FONT), px(13.)),
